@@ -1,0 +1,9 @@
+{
+  "name": "Movies",
+  "short_name": "Movies",
+  "start_url": "/Movies/",
+  "display": "standalone",
+  "background_color": "#242447",
+  "theme_color": "#242447",
+  "icons": []
+}
