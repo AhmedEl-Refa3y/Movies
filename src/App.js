@@ -5,66 +5,116 @@ import MovieDetails from "./components/MovieDetails";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
 
-function App() {
+// TMDB API Configuration
+const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
+const BASE_URL = "https://api.themoviedb.org/3";
+
+// Main Application Content
+function AppContent() {
   const [movies, setMovies] = useState([]);
-  const [pageCount, setPageCount] = useState([]);
+  const [pageCount, setPageCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const getAllMovies = async () => {
-    const res = await axios.get(
-      "https://api.themoviedb.org/3/movie/popular?api_key=52ef927bbeb21980cd91386a29403c78&language=ar"
-    );
-    setMovies(res.data.results);
-    setPageCount(res.data.total_pages);
+  // Fetch Movies from TMDB API
+  const fetchMovies = async (endpoint, params = {}) => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await axios.get(`${BASE_URL}${endpoint}`, {
+        params: {
+          api_key: API_KEY,
+          language: "ar",
+          ...params,
+        },
+      });
+
+      setMovies(response.data.results || []);
+      setPageCount(response.data.total_pages || 0);
+    } catch (err) {
+      console.error("TMDB API Error:", err.response?.data || err.message);
+
+      setError(
+        err.response?.data?.status_message ||
+          err.message ||
+          "حدث خطأ أثناء تحميل الأفلام",
+      );
+
+      setMovies([]);
+      setPageCount(0);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const getPage = async (page) => {
-    const res = await axios.get(
-      `https://api.themoviedb.org/3/movie/popular?api_key=52ef927bbeb21980cd91386a29403c78&language=ar&page=${page}`
-    );
-    setMovies(res.data.results);
-    setPageCount(res.data.total_pages);
+  // Get Popular Movies
+  const getAllMovies = () => {
+    fetchMovies("/movie/popular");
   };
 
+  // Get Movies by Page Number
+  const getPage = (page) => {
+    fetchMovies("/movie/popular", { page });
+  };
+
+  // Search Movies
+  const search = (word) => {
+    if (!word.trim()) {
+      getAllMovies();
+    } else {
+      fetchMovies("/search/movie", {
+        query: word,
+      });
+    }
+  };
+
+  // Load Movies When Application Starts
   useEffect(() => {
     getAllMovies();
   }, []);
 
-  const search = async (word) => {
-    if (word === "") {
-      getAllMovies();
-    } else {
-      const res = await axios.get(
-        `https://api.themoviedb.org/3/search/movie?api_key=52ef927bbeb21980cd91386a29403c78&query=${word}&language=ar`
-      );
-      setMovies(res.data.results);
-      setPageCount(res.data.total_pages);
-    }
-  };
-
   return (
     <div>
       <NavBar search={search} />
+
       <div className="main p-3">
-        <BrowserRouter>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <MoviesList
-                  movies={movies}
-                  getPage={getPage}
-                  pageCount={pageCount}
-                />
-              }
-            />
-            <Route path="/movie/:id" element={<MovieDetails />} />
-          </Routes>
-        </BrowserRouter>
+        {loading && (
+          <p className="text-center text-white">جاري تحميل الأفلام...</p>
+        )}
+
+        {error && <p className="text-center text-danger">{error}</p>}
+
+        {!loading && !error && movies.length === 0 && (
+          <p className="text-center text-white">لا توجد أفلام لعرضها</p>
+        )}
+
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <MoviesList
+                movies={movies}
+                getPage={getPage}
+                pageCount={pageCount}
+              />
+            }
+          />
+
+          <Route path="/movie/:id" element={<MovieDetails />} />
+        </Routes>
       </div>
     </div>
   );
 }
 
-export default App;
+// Application Router
+function App() {
+  return (
+    <BrowserRouter basename="/Movies">
+      <AppContent />
+    </BrowserRouter>
+  );
+}
 
-//65.64
+export default App;
